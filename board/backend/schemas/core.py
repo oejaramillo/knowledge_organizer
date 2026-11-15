@@ -228,6 +228,8 @@ class PaperBase(BaseModel):
     notes: Optional[str] = None
     
     document_type: Optional[str] = "journalArticle"
+    # 'scholarly' | 'literature' — decides which tabs, and which extraction, apply
+    kind: Optional[str] = "scholarly"
     discipline: Optional[List[str]] = None
     theoretical_framework: Optional[str] = None
     # AI enrichment state ('pending' | 'processed') — not part of the reading
@@ -271,6 +273,8 @@ class PaperUpdate(BaseModel):
     notes:                Optional[str] = None
     pages_read:           Optional[int] = None
     is_read:              Optional[bool] = None
+    # Changing the kind drops the previous kind's AI output (see api/papers.py)
+    kind:                 Optional[str] = None
     theoretical_framework: Optional[str] = None
     discipline:           Optional[List[str]] = None
     citation_intent:      Optional[List[str]] = None
@@ -399,6 +403,9 @@ class ClaimResponse(BaseModel):
     historical_period: Optional[str] = None
     geographic_scope:  Optional[str] = None
 
+    # 'ai' | 'manual' — manual claims survive a kind change
+    origin:            Optional[str] = "ai"
+
     model_config = ConfigDict(from_attributes=True)
 
 class ClaimCreate(BaseModel):
@@ -417,6 +424,55 @@ class ClaimCreate(BaseModel):
     scope_conditions:  Optional[str] = None
     historical_period: Optional[str] = None
     geographic_scope:  Optional[str] = None
+
+
+class ClaimUpdate(BaseModel):
+    """Editable fields of a claim (the review step after enrichment)."""
+    claim_type:        Optional[str] = None
+    claim:             Optional[str] = None
+    page_number:       Optional[int] = None
+    quote:             Optional[str] = None
+    tags:              Optional[List[str]] = None
+    direction:         Optional[str] = None
+    effect_size:       Optional[str] = None
+    population:        Optional[str] = None
+    period:            Optional[str] = None
+    confidence_level:  Optional[float] = None
+    logical_form:      Optional[str] = None
+    scope_conditions:  Optional[str] = None
+    historical_period: Optional[str] = None
+    geographic_scope:  Optional[str] = None
+
+
+# ==========================================
+# CONCEPTS / THEMES
+# ==========================================
+# One shape serves both: a scholarly concept and a literary theme differ only in
+# the `role` carried by the link ('theme' vs the scholarly roles).
+class ConceptResponse(BaseModel):
+    concept_id:   UUID
+    name:         str
+    definition:   Optional[str] = None
+    origin:       Optional[str] = None
+    discipline:   Optional[List[str]] = None
+    aliases:      Optional[List[str]] = None
+    role:         Optional[str] = None
+    context_note: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ConceptCreate(BaseModel):
+    name:         str
+    definition:   Optional[str] = None
+    context_note: Optional[str] = None
+    role:         Optional[str] = "theme"
+
+
+class ConceptUpdate(BaseModel):
+    name:         Optional[str] = None
+    definition:   Optional[str] = None
+    context_note: Optional[str] = None
 
 
 # ==========================================

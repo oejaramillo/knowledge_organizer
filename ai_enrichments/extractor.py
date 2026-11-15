@@ -37,7 +37,7 @@ def get_papers_to_enrich(force: bool = False) -> list[dict]:
             if force:
                 cur.execute(
                     """
-                    SELECT paper_id, title, abstract, pdf_path, zotero_key, status, document_type
+                    SELECT paper_id, title, abstract, pdf_path, zotero_key, status, document_type, kind
                     FROM papers
                     WHERE is_read = true
                     ORDER BY year DESC NULLS LAST
@@ -46,7 +46,7 @@ def get_papers_to_enrich(force: bool = False) -> list[dict]:
             else:
                 cur.execute(
                     """
-                    SELECT paper_id, title, abstract, pdf_path, zotero_key, status, document_type
+                    SELECT paper_id, title, abstract, pdf_path, zotero_key, status, document_type, kind
                     FROM papers
                     WHERE is_read = true
                       AND (status IS NULL OR status != 'processed')

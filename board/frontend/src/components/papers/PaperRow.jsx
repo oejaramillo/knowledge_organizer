@@ -170,6 +170,17 @@ export default function PaperRow({ paper, isExpanded, onToggleExpand, onUpdate, 
           {paper.year || '—'}
         </span>
 
+        {/* Literature marker — a novel is not a paper */}
+        {(paper.kind || 'scholarly') === 'literature' && (
+          <span title="Literature — synopsis and themes, no claims"
+            style={{
+              fontSize: 11, padding: '2px 8px', borderRadius: 999, flexShrink: 0,
+              background: '#ede9fe', color: '#6d28d9', fontWeight: 600, whiteSpace: 'nowrap',
+            }}>
+            📖 literature
+          </span>
+        )}
+
         {/* Doc type */}
         <span style={{
           fontSize: 11, padding: '2px 8px', borderRadius: 999,

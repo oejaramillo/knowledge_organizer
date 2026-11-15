@@ -42,7 +42,9 @@ def _get_claim_or_404(db: Session, claim_id: UUID) -> Claim:
 
 def _create_claim(db: Session, paper_id: UUID | None, claim_in: ClaimCreate) -> Claim:
     payload = claim_in.model_dump(exclude={"paper_id"}, exclude_unset=True)
-    claim = Claim(paper_id=paper_id, **payload)
+    # Created through the API means written by the user: mark it 'manual' so it
+    # is never removed when the work's kind changes.
+    claim = Claim(paper_id=paper_id, origin="manual", **payload)
     db.add(claim)
     db.commit()
     db.refresh(claim)

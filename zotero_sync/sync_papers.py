@@ -117,7 +117,9 @@ def sync_papers(client, since=None, since_date=None):
                         volume = EXCLUDED.volume,
                         issue = EXCLUDED.issue,
                         pages = EXCLUDED.pages,
-                        abstract = EXCLUDED.abstract,
+                        -- Never overwrite a generated summary/synopsis with an
+                        -- empty Zotero value; a real abstract still wins.
+                        abstract = COALESCE(EXCLUDED.abstract, papers.abstract),
                         url = EXCLUDED.url,
                         document_type = EXCLUDED.document_type,
                         updated_at = NOW()

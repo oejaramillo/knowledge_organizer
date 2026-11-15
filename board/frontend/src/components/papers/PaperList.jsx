@@ -7,6 +7,7 @@ export default function PaperList({ paperAssociations = [] }) {
   const [search, setSearch]         = useState('');
   const [filterType, setType]       = useState('');
   const [filterRead, setRead]       = useState('');   // '', 'read', 'unread'
+  const [filterKind, setKind]       = useState('');   // '', 'scholarly', 'literature'
   const [sortBy, setSortBy]         = useState('year_desc');
   const [expandedId, setExpandedId] = useState(null);
 
@@ -41,6 +42,7 @@ export default function PaperList({ paperAssociations = [] }) {
       );
     }
     if (filterType)   list = list.filter(p => p.document_type === filterType);
+    if (filterKind)   list = list.filter(p => (p.kind || 'scholarly') === filterKind);
     if (filterRead === 'read')   list = list.filter(p => p.is_read);
     if (filterRead === 'unread') list = list.filter(p => !p.is_read);
 
@@ -52,7 +54,7 @@ export default function PaperList({ paperAssociations = [] }) {
     });
 
     return list;
-  }, [localPapers, search, filterType, filterRead, sortBy]);
+  }, [localPapers, search, filterType, filterRead, filterKind, sortBy]);
 
   // Types are derived from the loaded papers: `document_type` stores Zotero's
   // own item types, so a hard-coded list would go stale as the library grows.
@@ -176,6 +178,17 @@ export default function PaperList({ paperAssociations = [] }) {
           <option value="">Read + Unread</option>
           <option value="read">Read only</option>
           <option value="unread">Unread only</option>
+        </select>
+        <select
+          className="form-input"
+          style={{ flex: '0 1 130px' }}
+          value={filterKind}
+          onChange={e => setKind(e.target.value)}
+          title="Filter by the kind of work"
+        >
+          <option value="">All kinds</option>
+          <option value="scholarly">Scholarly</option>
+          <option value="literature">Literature</option>
         </select>
         <select
           className="form-input"

@@ -3,10 +3,15 @@ import React, { useState, useEffect } from 'react';
 import PaperClaimsTab from './PaperClaimsTab';
 import PaperAnnotationsTab from './PaperAnnotationTab';
 import PaperPartsTab from './PaperPartsTab';
+import PaperThemesTab from './PaperThemesTab';
 import AuthorPanel from '../authors/AuthorPanel';
 import apiClient from '../../api/client'
 
-const TABS = ['Overview', 'Parts', 'Claims', 'Annotations'];
+// A literary work has no claims; it carries themes instead.
+const TABS = {
+  scholarly:  ['Overview', 'Parts', 'Claims', 'Annotations'],
+  literature: ['Overview', 'Parts', 'Themes', 'Annotations'],
+};
 
 export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
   const [activeTab, setActiveTab] = useState('Overview');
@@ -22,6 +27,11 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
 
   // Id of the author whose side panel is open (null = closed)
   const [activeAuthorId, setActiveAuthorId] = useState(null);
+  const [savingKind, setSavingKind] = useState(false);
+
+  const kind = paper.kind || 'scholarly';
+  const isLiterature = kind === 'literature';
+  const tabs = TABS[kind] || TABS.scholarly;
 
   useEffect(() => {
     setForm({
@@ -39,7 +49,37 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
     setActiveAuthorId(null);
   }, [paper.paper_id]);
 
+  // Switching kind can remove the tab we were on (Claims ↔ Themes)
+  useEffect(() => {
+    if (!tabs.includes(activeTab)) setActiveTab('Overview');
+  }, [kind]);
+
   const setField = (field, value) => setForm(f => ({ ...f, [field]: value }));
+
+  const setKind = async (value) => {
+    if (value === kind || savingKind) return;
+
+    if (value === 'literature') {
+      const ok = window.confirm(
+        'Mark this as literature?\n\n' +
+        'The AI-extracted claims, methods and variables will be removed ' +
+        '(claims you wrote yourself are kept), and the work will be queued ' +
+        'for re-enrichment as literature.'
+      );
+      if (!ok) return;
+    }
+
+    setSavingKind(true);
+    try {
+      const { data: updated } = await apiClient.patch(`/papers/${paper.paper_id}`, { kind: value });
+      onUpdate(paper.paper_id, updated);
+    } catch (err) {
+      console.error(err);
+      alert('Could not change the kind of this work.');
+    } finally {
+      setSavingKind(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -57,14 +97,43 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
 
   return (
     <div style={{ padding: '16px 20px' }}>
-      {/* Full Title */}
-      <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.4 }}>
-        {paper.title}
-      </h3>
+      {/* Full Title + kind toggle */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
+        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.4 }}>
+          {paper.title}
+        </h3>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
-        {TABS.map(tab => {
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {savingKind && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Saving…</span>}
+          {[
+            { value: 'scholarly',  label: 'Scholarly',  title: 'Argues: claims, framework, discipline' },
+            { value: 'literature', label: 'Literature', title: 'Does not argue: synopsis and themes' },
+          ].map(opt => (
+            <button
+              key={opt.value}
+              type="button"
+              title={opt.title}
+              disabled={savingKind}
+              onClick={() => setKind(opt.value)}
+              style={{
+                padding: '3px 12px', fontSize: 11, fontWeight: 600,
+                borderRadius: 999, cursor: savingKind ? 'wait' : 'pointer',
+                fontFamily: 'inherit',
+                border: '1px solid var(--border-color)',
+                background: kind === opt.value ? 'var(--accent-blue)' : 'var(--bg-white)',
+                color: kind === opt.value ? '#fff' : 'var(--text-muted)',
+                transition: 'all 0.15s',
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Tabs — the set depends on the kind of work */}
+      <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
+        {tabs.map(tab => {
           const counts = {
             Parts:       paper.n_parts,
             Claims:      paper.n_claims,
@@ -176,15 +245,24 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
               )}
             </div>
 
-            {/* Abstract */}
-            {paper.abstract && (
+            {/* Abstract (scholarly) / Synopsis (literature) */}
+            {paper.abstract ? (
               <div>
-                <label style={labelStyle}>Abstract</label>
+                <label style={labelStyle}>{isLiterature ? 'Synopsis' : 'Abstract'}</label>
                 <p style={{
                   fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6,
                   margin: '4px 0 0', maxHeight: 120, overflowY: 'auto',
                 }}>
                   {paper.abstract}
+                </p>
+              </div>
+            ) : isLiterature && (
+              /* For a novel the synopsis is the main artifact, so say it is
+                 missing rather than leaving the column blank. */
+              <div>
+                <label style={labelStyle}>Synopsis</label>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0', lineHeight: 1.6 }}>
+                  No synopsis yet — run AI enrichment to generate one from your annotations.
                 </p>
               </div>
             )}
@@ -264,7 +342,9 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
               </div>
             </div>
 
-            {/* Theoretical Framework */}
+            {/* Theoretical Framework + Discipline only make sense for scholarly works */}
+            {!isLiterature && (
+            <>
             <div>
               <label style={labelStyle}>Theoretical Framework</label>
               <p style={{ fontSize: 13, color: 'var(--text-main)', margin: '4px 0 0', lineHeight: 1.6 }}>
@@ -284,6 +364,8 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
                 }
               </div>
             </div>
+            </>
+            )}
 
             {/* Save */}
             <button
@@ -298,9 +380,14 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
         </div>
       )}
 
-      {/* ── CLAIMS TAB ── */}
+      {/* ── CLAIMS TAB (scholarly) ── */}
       {activeTab === 'Claims' && (
         <PaperClaimsTab paperId={paper.paper_id} />
+      )}
+
+      {/* ── THEMES TAB (literature) ── */}
+      {activeTab === 'Themes' && (
+        <PaperThemesTab paperId={paper.paper_id} />
       )}
 
       {/* ── ANNOTATIONS TAB ── */}

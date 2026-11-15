@@ -32,6 +32,8 @@ export default function PaperClaimsTab({ paperId }) {
   const [saving, setSaving]       = useState(false);
   const [error, setError]         = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm]   = useState({});
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +85,39 @@ export default function PaperClaimsTab({ paperId }) {
       setError('Could not save claim. Try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const startEdit = (c) => {
+    setEditingId(c.claim_id);
+    setEditForm({
+      claim:       c.claim || '',
+      claim_type:  c.claim_type || 'empirical',
+      quote:       c.quote || '',
+      page_number: c.page_number ?? '',
+      direction:   c.direction || '',
+      effect_size: c.effect_size || '',
+      population:  c.population || '',
+      period:      c.period || '',
+      logical_form: c.logical_form || '',
+      historical_period: c.historical_period || '',
+      geographic_scope:  c.geographic_scope || '',
+    });
+  };
+
+  const saveEdit = async (claimId) => {
+    if (!editForm.claim?.trim()) return;
+    try {
+      const { data: updated } = await apiClient.patch(`/papers/claims/${claimId}`, {
+        ...editForm,
+        claim:       editForm.claim.trim(),
+        page_number: editForm.page_number === '' ? null : parseInt(editForm.page_number),
+        direction:   editForm.direction || null,
+      });
+      setClaims(prev => prev.map(c => c.claim_id === claimId ? updated : c));
+      setEditingId(null);
+    } catch {
+      setError('Could not update the claim.');
     }
   };
 
@@ -280,6 +315,84 @@ export default function PaperClaimsTab({ paperId }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {claims.map(c => {
             const typeStyle = claimTypeStyle(c.claim_type);
+
+            if (editingId === c.claim_id) {
+              return (
+                <div key={c.claim_id} style={{
+                  border: '1px solid var(--accent-blue)', borderRadius: 8,
+                  padding: '12px 14px', background: 'var(--bg-white)',
+                  display: 'flex', flexDirection: 'column', gap: 8,
+                }}>
+                  <div>
+                    <label style={smallLabel}>Claim *</label>
+                    <textarea className="form-input" rows={2}
+                      value={editForm.claim}
+                      onChange={e => setEditForm(f => ({ ...f, claim: e.target.value }))}
+                      style={{ resize: 'vertical' }} />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <div>
+                      <label style={smallLabel}>Type</label>
+                      <select className="form-input" value={editForm.claim_type}
+                        onChange={e => setEditForm(f => ({ ...f, claim_type: e.target.value }))}>
+                        {CLAIM_TYPES.map(ct => <option key={ct.value} value={ct.value}>{ct.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={smallLabel}>Direction</label>
+                      <select className="form-input" value={editForm.direction}
+                        onChange={e => setEditForm(f => ({ ...f, direction: e.target.value }))}>
+                        <option value="">— none —</option>
+                        {DIRECTION_OPTIONS.map(d => <option key={d} value={d}>{d}</option>)}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 8 }}>
+                    <div>
+                      <label style={smallLabel}>Quote</label>
+                      <input className="form-input" value={editForm.quote}
+                        onChange={e => setEditForm(f => ({ ...f, quote: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label style={smallLabel}>Page</label>
+                      <input className="form-input" type="number" value={editForm.page_number}
+                        onChange={e => setEditForm(f => ({ ...f, page_number: e.target.value }))} />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                    <div>
+                      <label style={smallLabel}>Population</label>
+                      <input className="form-input" value={editForm.population}
+                        onChange={e => setEditForm(f => ({ ...f, population: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label style={smallLabel}>Period</label>
+                      <input className="form-input" value={editForm.period}
+                        onChange={e => setEditForm(f => ({ ...f, period: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label style={smallLabel}>Effect size</label>
+                      <input className="form-input" value={editForm.effect_size}
+                        onChange={e => setEditForm(f => ({ ...f, effect_size: e.target.value }))} />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="action-btn action-btn--solid" onClick={() => saveEdit(c.claim_id)}>Save</button>
+                    <button className="action-btn" onClick={() => setEditingId(null)}>Cancel</button>
+                    {c.origin === 'manual' && (
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)', alignSelf: 'center' }}>
+                        your own claim — never removed automatically
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div key={c.claim_id} style={{
                 border: '1px solid var(--border-color)',
@@ -298,7 +411,15 @@ export default function PaperClaimsTab({ paperId }) {
                   {c.page_number && (
                     <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>p. {c.page_number}</span>
                   )}
-                  <button onClick={() => deleteClaim(c.claim_id)} className="delete-btn" style={{ marginLeft: 'auto', fontSize: 14 }} title="Delete">✕</button>
+                  {c.origin === 'manual' && (
+                    <span title="Written by you, not extracted by the AI"
+                      style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: '#f1f5f9', color: 'var(--text-muted)' }}>
+                      mine
+                    </span>
+                  )}
+                  <button onClick={() => startEdit(c)} className="edit-btn"
+                    style={{ marginLeft: 'auto', fontSize: 14 }} title="Edit">✏️</button>
+                  <button onClick={() => deleteClaim(c.claim_id)} className="delete-btn" style={{ fontSize: 14 }} title="Delete">✕</button>
                 </div>
 
                 <p style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 500 }}>{c.claim}</p>

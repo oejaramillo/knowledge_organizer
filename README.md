@@ -297,6 +297,34 @@ The deliberate decision is kept separate from the accidental one:
 survives restarts and never looks like neglect. Archived projects are hidden
 entirely.
 
+### Literature
+
+Not everything in the library argues. A novel, a poem or a chronicle does not make
+claims, so every work carries a `kind`:
+
+| | `scholarly` (default) | `literature` |
+|---|---|---|
+| Enrichment produces | Summary, claims, concepts, methods, variables, framework, discipline | **Synopsis + themes** |
+| Never produces | — | claims, methods, variables, framework, discipline |
+| Work page tabs | Overview · Parts · **Claims** · Annotations | Overview · Parts · **Themes** · Annotations |
+| Overview label | Abstract | Synopsis |
+
+Flip the kind with the **Scholarly / Literature** toggle in the work header. A
+literary work still counts as reading everywhere else (progress, heatmap,
+tracker), and the paper list has an **All kinds / Scholarly / Literature** filter
+so literature is easy to spot.
+
+**Themes reuse the concept vocabulary** (`paper_concepts.role = 'theme'`), so a
+novel's theme and a paper's concept are the same kind of object — that shared
+vocabulary is what will let them meet later.
+
+**Switching kind is destructive on purpose.** Moving a work to `literature`
+removes its AI-extracted claims, methods, variables and scholarly concept links
+and queues it for re-enrichment; moving it back removes the themes. Claims you
+wrote yourself are marked `origin = 'manual'` and are **never** removed. You can
+edit any claim in place from the Claims tab — that is the review step after
+enrichment.
+
 ### Reading summary
 
 `/summary` is a live view of reading activity. `GET /api/stats/` computes it in a

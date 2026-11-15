@@ -225,6 +225,11 @@ class Paper(Base):
 
     # Zotero's own item type ("journalArticle", "bookSection", "dataset", ...)
     document_type = Column(Text, default="journalArticle")
+
+    # 'scholarly' (argues: claims, framework, discipline) or
+    # 'literature' (does not argue: synopsis + themes). See migrations/003.
+    kind = Column(Text, nullable=False, default="scholarly")
+
     discipline = Column(ARRAY(Text), nullable=True)
     theoretical_framework = Column(Text, nullable=True)
     # AI enrichment state only: 'pending' | 'processed'.
@@ -324,6 +329,9 @@ class Claim(Base):
     page_number      = Column(SmallInteger, nullable=True)
     quote            = Column(Text, nullable=True)
     tags             = Column(ARRAY(Text), nullable=True)
+    # 'ai' = extracted by enrichment, 'manual' = written by the user.
+    # Only 'ai' claims are dropped when a work changes kind.
+    origin           = Column(Text, nullable=False, default="ai")
     created_at       = Column(DateTime(timezone=True), server_default=func.now())
 
     # Empirical / theoretical
@@ -369,6 +377,45 @@ class Annotation(Base):
 
     paper = relationship("Paper", back_populates="annotations")
     contributor = relationship("Contributor")
+
+
+# ==========================================
+# CONCEPTS / THEMES
+# ==========================================
+# A work links to a concept through `paper_concepts`; the link's `role` decides
+# what it means — 'theme' for literature, the scholarly roles otherwise. Keeping
+# both in one vocabulary is what lets a novel's theme and a paper's concept meet
+# on the same node later.
+class Concept(Base):
+    __tablename__ = "concepts"
+
+    concept_id       = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name             = Column(Text, nullable=False)
+    definition       = Column(Text, nullable=True)
+    origin           = Column(Text, nullable=True)
+    discipline       = Column(ARRAY(Text), nullable=True)
+    aliases          = Column(ARRAY(Text), nullable=True)
+    related_concepts = Column(ARRAY(UUID(as_uuid=True)), nullable=True)
+    created_at       = Column(DateTime(timezone=True), server_default=func.now())
+
+    paper_links = relationship(
+        "PaperConcept",
+        back_populates="concept",
+        cascade="all, delete-orphan",
+    )
+
+
+class PaperConcept(Base):
+    __tablename__ = "paper_concepts"
+
+    paper_id     = Column(UUID(as_uuid=True), ForeignKey("papers.paper_id", ondelete="CASCADE"), primary_key=True)
+    concept_id   = Column(UUID(as_uuid=True), ForeignKey("concepts.concept_id", ondelete="CASCADE"), primary_key=True)
+    role         = Column(Text, primary_key=True)
+    context_note = Column(Text, nullable=True)
+
+    concept = relationship("Concept", back_populates="paper_links")
+    paper   = relationship("Paper")
+
 
 # ==========================================
 # DERIVED COUNTS (read-only)
