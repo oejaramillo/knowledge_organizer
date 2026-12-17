@@ -58,3 +58,5 @@ yarn-debug.log*
 yarn-error.log*
 .pnp*
 .pnp.js
+# One-off data exports (e.g. backups/paper_parts_<date>.json)
+backups/

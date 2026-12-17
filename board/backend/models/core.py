@@ -272,31 +272,6 @@ class Paper(Base):
         cascade="all, delete-orphan"
     )
 
-    parts = relationship(
-        "PaperPart", 
-        backref="paper", 
-        cascade="all, delete-orphan", 
-        order_by="PaperPart.position"
-    )
-
-# ==========================================
-# PAPERS PARTS
-# ==========================================
-class PaperPart(Base):
-    __tablename__ = "paper_parts"
-
-    part_id    = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    paper_id   = Column(UUID(as_uuid=True), ForeignKey("papers.paper_id", ondelete="CASCADE"), nullable=False)
-    title      = Column(Text, nullable=False)
-    is_read    = Column(Boolean, default=False, nullable=False)
-    date_read  = Column(DateTime(timezone=True))
-    position   = Column(Integer)
-    pages_read = Column(Integer, default=0)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-
-
 # ==========================================
 # IDEAS MODEL
 # ==========================================
@@ -434,12 +409,5 @@ Paper.n_annotations = column_property(
     select(func.count(Annotation.annotation_id))
     .where(Annotation.paper_id == Paper.paper_id)
     .correlate_except(Annotation)
-    .scalar_subquery()
-)
-
-Paper.n_parts = column_property(
-    select(func.count(PaperPart.part_id))
-    .where(PaperPart.paper_id == Paper.paper_id)
-    .correlate_except(PaperPart)
     .scalar_subquery()
 )

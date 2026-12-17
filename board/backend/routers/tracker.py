@@ -49,14 +49,6 @@ _WORK = """
     FROM papers p
     JOIN paper_projects ppj ON ppj.paper_id = p.paper_id
     WHERE p.is_read = true AND p.date_read IS NOT NULL
-
-    UNION ALL
-
-    SELECT ppj.project_id, pt.date_read::date AS day, 'reading' AS kind
-    FROM paper_parts pt
-    JOIN papers p            ON p.paper_id = pt.paper_id
-    JOIN paper_projects ppj  ON ppj.paper_id = p.paper_id
-    WHERE p.is_read = false AND pt.is_read = true AND pt.date_read IS NOT NULL
 """
 
 _PROJECTS = f"""

@@ -253,7 +253,7 @@ export default function ProjectDetail() {
   const contributors = project.project_contributors ?? [];
 
   // A `collection` is a Zotero folder used as a reading list, so it only shows
-  // literature: papers with their authors, parts, claims and annotations.
+  // literature: papers with their authors, themes, claims and annotations.
   // Tasks, meetings, binnacle, ideas and contributors belong to research projects.
   const isCollection = project.project_type === 'collection';
 
@@ -320,7 +320,7 @@ export default function ProjectDetail() {
       {isCollection ? (
         /* ── READING COLLECTION ────────────────────────────────────────────
          * A Zotero folder used as a literature list: papers only, each one
-         * expandable into its overview, parts, claims and annotations. */
+         * expandable into its overview, claims and annotations. */
         <div style={{ marginTop: 24 }}>
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8,

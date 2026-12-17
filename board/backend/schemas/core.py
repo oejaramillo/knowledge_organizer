@@ -253,10 +253,6 @@ class PaperResponse(PaperBase):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     authors: List[AuthorResponse] = []
-    # Only the *count* of parts travels with a paper; the parts themselves are
-    # fetched by GET /api/papers/{id}/parts when that tab is opened. Shipping
-    # them here triggered one extra query per paper (an N+1 over the network).
-    n_parts: Optional[int] = 0
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -289,35 +285,6 @@ class PaperProjectResponse(BaseModel):
     paper:          PaperResponse
 
     model_config = ConfigDict(from_attributes=True)
-
-# ==========================================
-# PAPER PARTS (Chapters)
-# ==========================================
-class PaperPartCreate(BaseModel):
-    title:     str
-    is_read:   bool = False
-    date_read: Optional[datetime] = None
-    pages_read: Optional[int] = None
-    position:  Optional[int] = None
-
-class PaperPartUpdate(BaseModel):
-    title:     Optional[str] = None
-    is_read:   Optional[bool] = None
-    date_read: Optional[datetime] = None
-    pages_read: Optional[int] = None
-    position:  Optional[int] = None
-
-class PaperPartResponse(BaseModel):
-    part_id:   UUID
-    paper_id:  UUID
-    title:     str
-    is_read:   bool
-    date_read: Optional[datetime] = None
-    position:  Optional[int] = None
-    created_at: Optional[datetime] = None
-    pages_read: Optional[int] = 0
-    model_config = ConfigDict(from_attributes=True)
-
 
 # ==========================================
 # 5. PROJECTS

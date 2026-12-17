@@ -3,14 +3,10 @@
 Everything the dashboard needs to answer "what am I reading, how much, and how
 is it trending" is computed here in a handful of aggregate queries.
 
-Reading activity has two sources, and they must not double-count:
-
-* a paper that is fully read contributes its own ``pages_read`` / ``date_read``;
-* a paper that is *not* fully read contributes the pages/dates of its **parts**
-  (chapters), never the paper row itself.
-
-That rule lives once in ``_READ_EVENTS`` and is reused by the totals, the monthly
-series, the heatmap and the streaks, so every panel agrees with every other.
+A reading event is a paper marked read: its ``date_read`` is the day and its
+``pages_read`` the pages. That definition lives once in ``_READ_EVENTS`` and is
+reused by the totals, the monthly series, the heatmap and the streaks, so every
+panel agrees with every other.
 """
 
 from datetime import date, timedelta
@@ -26,6 +22,11 @@ router = APIRouter(prefix="/api/stats", tags=["Stats"])
 # Heatmap window: 26 complete weeks, starting on a Monday so the grid aligns.
 HEATMAP_WEEKS = 26
 
+# How many authors to keep from each ranking. The dashboard shows 10 and can
+# sort the same rows by pages or by papers, so each metric needs its own
+# shortlist to be correct.
+AUTHOR_SHORTLIST = 12
+
 _READ_EVENTS = """
     SELECT p.paper_id,
            p.date_read::date          AS day,
@@ -34,18 +35,6 @@ _READ_EVENTS = """
     FROM papers p
     WHERE p.is_read = true
       AND p.date_read IS NOT NULL
-
-    UNION ALL
-
-    SELECT pp.paper_id,
-           pp.date_read::date         AS day,
-           0                          AS papers,
-           COALESCE(pp.pages_read, 0) AS pages
-    FROM paper_parts pp
-    JOIN papers p ON p.paper_id = pp.paper_id
-    WHERE p.is_read = false
-      AND pp.is_read = true
-      AND pp.date_read IS NOT NULL
 """
 
 _ACTIVITY_BY_DAY = f"""
@@ -114,29 +103,6 @@ _PAPERS_BY_MONTH = """
     FROM months m
     LEFT JOIN totals t ON t.month = m.month
     ORDER BY m.month
-"""
-
-_CURRENTLY_READING = """
-    SELECT p.paper_id,
-           p.title,
-           p.year,
-           p.document_type,
-           COALESCE(p.pages_read, 0)                                 AS pages_read,
-           COUNT(pp.part_id)                                         AS total_parts,
-           COUNT(pp.part_id) FILTER (WHERE pp.is_read)               AS parts_read,
-           SUM(COALESCE(pp.pages_read, 0)) FILTER (WHERE pp.is_read) AS part_pages,
-           MAX(pp.date_read) FILTER (WHERE pp.is_read)               AS last_activity,
-           (SELECT STRING_AGG(pr.name, ', ' ORDER BY pr.name)
-              FROM paper_projects ppj
-              JOIN projects pr ON pr.project_id = ppj.project_id
-             WHERE ppj.paper_id = p.paper_id)                        AS projects
-    FROM papers p
-    JOIN paper_parts pp ON pp.paper_id = p.paper_id
-    WHERE p.is_read = false
-    GROUP BY p.paper_id, p.title, p.year, p.document_type, p.pages_read
-    HAVING COUNT(pp.part_id) FILTER (WHERE pp.is_read) > 0
-    ORDER BY MAX(pp.date_read) FILTER (WHERE pp.is_read) DESC NULLS LAST
-    LIMIT 8
 """
 
 _PROJECT_ACTIVITY = """
@@ -262,27 +228,45 @@ def get_reading_stats(db: Session = Depends(get_db)):
         ORDER BY total_count DESC
     """)).fetchall()
 
-    top_authors = db.execute(text("""
-        SELECT
-            COALESCE(
-                NULLIF(TRIM(CONCAT(a.first_name, ' ', a.last_name)), ''),
-                a.full_name
-            )                                                    AS name,
-            COUNT(DISTINCT pa.paper_id)                          AS count,
-            COUNT(DISTINCT pa.paper_id) FILTER (WHERE p.is_read) AS read_count
-        FROM authors a
-        JOIN paper_authors pa ON a.author_id = pa.author_id
-        JOIN papers p          ON pa.paper_id = p.paper_id
-        GROUP BY a.author_id, a.first_name, a.last_name, a.full_name
-        ORDER BY read_count DESC, count DESC
-        LIMIT 10
+    # Two rankings over the same aggregation: the dashboard can then toggle
+    # between "most read by pages" and "most read by papers" without another
+    # request, and both lists are correct (the top 10 by papers is not
+    # necessarily the top 10 by pages).
+    top_authors = db.execute(text(f"""
+        WITH author_stats AS (
+            SELECT
+                a.author_id,
+                COALESCE(
+                    NULLIF(TRIM(CONCAT(a.first_name, ' ', a.last_name)), ''),
+                    a.full_name
+                )                                                              AS name,
+                COUNT(DISTINCT pa.paper_id)                                    AS count,
+                COUNT(DISTINCT pa.paper_id) FILTER (WHERE p.is_read)           AS read_count,
+                COALESCE(
+                    SUM(COALESCE(p.pages_read, 0)) FILTER (WHERE p.is_read),
+                    0
+                )                                                              AS pages_read
+            FROM authors a
+            JOIN paper_authors pa ON a.author_id = pa.author_id
+            JOIN papers p          ON pa.paper_id = p.paper_id
+            GROUP BY a.author_id, a.first_name, a.last_name, a.full_name
+        ),
+        ranked AS (
+            SELECT
+                s.*,
+                ROW_NUMBER() OVER (ORDER BY s.pages_read DESC, s.read_count DESC) AS rn_pages,
+                ROW_NUMBER() OVER (ORDER BY s.read_count DESC, s.pages_read DESC) AS rn_papers
+            FROM author_stats s
+        )
+        SELECT author_id, name, count, read_count, pages_read
+        FROM ranked
+        WHERE rn_pages <= {AUTHOR_SHORTLIST} OR rn_papers <= {AUTHOR_SHORTLIST}
     """)).fetchall()
 
     monthly_trend    = db.execute(text(_PAPERS_BY_MONTH)).fetchall()
     monthly_pages    = db.execute(text(_PAGES_BY_MONTH)).fetchall()
     daily_activity   = db.execute(text(_ACTIVITY_BY_DAY)).fetchall()
     active_days      = [r.day for r in db.execute(text(_ACTIVE_DAYS)).fetchall()]
-    currently_reading = db.execute(text(_CURRENTLY_READING)).fetchall()
     project_activity = db.execute(text(_PROJECT_ACTIVITY)).fetchall()
     today            = db.execute(text("SELECT CURRENT_DATE AS today")).fetchone().today
 
@@ -316,22 +300,6 @@ def get_reading_stats(db: Session = Depends(get_db)):
         "streak": _compute_streaks(active_days, today),
 
         # ── what is happening right now ─────────────────────────────────────
-        "currently_reading": [
-            {
-                "paper_id":      str(r.paper_id),
-                "title":         r.title,
-                "year":          r.year,
-                "document_type": r.document_type,
-                "projects":      r.projects,
-                "pages_read":    int(r.pages_read or 0),
-                "part_pages":    int(r.part_pages or 0),
-                "total_parts":   int(r.total_parts or 0),
-                "parts_read":    int(r.parts_read or 0),
-                "last_activity": str(r.last_activity)[:10] if r.last_activity else None,
-            }
-            for r in currently_reading
-        ],
-
         # ── where the reading happens ───────────────────────────────────────
         "projects": [
             {
@@ -389,7 +357,12 @@ def get_reading_stats(db: Session = Depends(get_db)):
             ORDER BY read_count DESC
         """),
         "top_authors": [
-            {"name": r.name, "count": r.count, "read_count": r.read_count}
+            {
+                "name": r.name,
+                "count": r.count,
+                "read_count": r.read_count,
+                "pages_read": int(r.pages_read or 0),
+            }
             for r in top_authors
         ],
     }

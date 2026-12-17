@@ -2,15 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import PaperClaimsTab from './PaperClaimsTab';
 import PaperAnnotationsTab from './PaperAnnotationTab';
-import PaperPartsTab from './PaperPartsTab';
 import PaperThemesTab from './PaperThemesTab';
 import AuthorPanel from '../authors/AuthorPanel';
 import apiClient from '../../api/client'
 
 // A literary work has no claims; it carries themes instead.
 const TABS = {
-  scholarly:  ['Overview', 'Parts', 'Claims', 'Annotations'],
-  literature: ['Overview', 'Parts', 'Themes', 'Annotations'],
+  scholarly:  ['Overview', 'Claims', 'Annotations'],
+  literature: ['Overview', 'Themes', 'Annotations'],
 };
 
 export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
@@ -135,7 +134,6 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
       <div style={{ display: 'flex', gap: 4, marginBottom: 16, flexWrap: 'wrap' }}>
         {tabs.map(tab => {
           const counts = {
-            Parts:       paper.n_parts,
             Claims:      paper.n_claims,
             Annotations: paper.n_annotations,
           };
@@ -395,10 +393,6 @@ export default function PaperDetail({ paper, onUpdate, hideAuthors = false }) {
         <PaperAnnotationsTab paperId={paper.paper_id} />
       )}
 
-      {/* ── PARTS TAB ── */}
-      {activeTab === 'Parts' && (
-        <PaperPartsTab paperId={paper.paper_id} />
-      )}
     </div>
   );
 }

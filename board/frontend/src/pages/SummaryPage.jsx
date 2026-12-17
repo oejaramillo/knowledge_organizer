@@ -9,7 +9,6 @@ import useReadingStats, { AUTO_REFRESH_MS } from '../hooks/useReadingStats';
 import StatCard from '../components/summary/StatCard';
 import ActivityHeatmap from '../components/summary/ActivityHeatmap';
 import MonthlyChart from '../components/summary/MonthlyChart';
-import ReadingNow from '../components/summary/ReadingNow';
 import { formatDate, formatRelativeDays } from '../utils/date';
 
 // ── document type vocabulary (Zotero item types, camelCase) ──────────────────
@@ -110,6 +109,8 @@ function SegmentedControl({ options, value, onChange }) {
 export default function SummaryPage() {
   const { stats, error, loading, refreshing, updatedAt, refresh } = useReadingStats();
   const [typePeriod, setTypePeriod] = useState('month');
+  // Authors default to pages: a 600-page book is more reading than two 20-page articles.
+  const [authorMetric, setAuthorMetric] = useState('pages');
   const [metric, setMetric] = useState('papers');
 
   // ── loading / error shells ────────────────────────────────────────────────
@@ -142,12 +143,27 @@ export default function SummaryPage() {
     total_papers, total_read, month_read, last_month_read, year_read, backlog_unread,
     pages_total, pages_this_month, pages_last_month, pages_this_year,
     monthly_trend, monthly_pages, daily_activity, streak,
-    currently_reading, projects, last_read, top_authors,
+    projects, last_read, top_authors,
   } = stats;
 
   const readPct = total_papers > 0 ? Math.round((total_read / total_papers) * 100) : 0;
   const pagesPerRead = total_read > 0 ? Math.round(pages_total / total_read) : 0;
-  const maxAuthorRead = Math.max(...top_authors.map(a => a.read_count), 1);
+  // The API returns a shortlist from both rankings, so switching metric never
+  // needs another request and both lists are correct. Sorting ~20 rows is
+  // cheaper than memoising them.
+  const authorKey = authorMetric === 'pages' ? 'pages_read' : 'read_count';
+  const authorRows = [...top_authors]
+    .sort((a, b) =>
+      (b[authorKey] || 0) - (a[authorKey] || 0) ||
+      (b.read_count || 0) - (a.read_count || 0) ||
+      (b.pages_read || 0) - (a.pages_read || 0)
+    )
+    .slice(0, 10);
+
+  const maxAuthorValue = Math.max(
+    ...authorRows.map(a => a[authorKey] || 0),
+    1
+  );
 
   const typeData = typePeriod === 'month'      ? stats.by_type_month
                  : typePeriod === 'last_month' ? stats.by_type_last_month
@@ -209,7 +225,7 @@ export default function SummaryPage() {
 
       {/* ── RIGHT NOW ──────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 24, alignItems: 'stretch' }}>
-        <Card style={{ flex: '0 1 260px', minWidth: 240, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Card style={{ flex: '1 1 320px', minWidth: 260, maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <SectionTitle>Pulse</SectionTitle>
 
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -252,14 +268,6 @@ export default function SummaryPage() {
           </div>
         </Card>
 
-        <Card style={{ flex: '1 1 420px', minWidth: 300 }}>
-          <SectionTitle
-            right={<span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{currently_reading.length} in progress</span>}
-          >
-            In progress now
-          </SectionTitle>
-          <ReadingNow items={currently_reading} />
-        </Card>
       </div>
 
       {/* ── HEADLINE NUMBERS ───────────────────────────────────────────────── */}
@@ -373,29 +381,59 @@ export default function SummaryPage() {
         </Card>
 
         <Card style={{ flex: '1 1 320px', minWidth: 280 }}>
-          <SectionTitle right={<span style={{ fontSize: 11, color: 'var(--text-muted)' }}>by papers read</span>}>
+          <SectionTitle
+            right={
+              <SegmentedControl
+                value={authorMetric}
+                onChange={setAuthorMetric}
+                options={[{ key: 'pages', label: 'Pages' }, { key: 'papers', label: 'Papers' }]}
+              />
+            }
+          >
             Most read authors
           </SectionTitle>
-          {top_authors.length === 0 ? (
+          {authorRows.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No data yet.</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {top_authors.map((a, i) => (
-                <div key={a.name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', width: 16, textAlign: 'right', flexShrink: 0 }}>
-                    {i + 1}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {a.name}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {authorRows.map((a, i) => {
+                const value = authorMetric === 'pages' ? a.pages_read : a.read_count;
+                return (
+                  <div key={a.name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', width: 16, textAlign: 'right', flexShrink: 0 }}>
+                      {i + 1}
                     </div>
-                    <div style={{ height: 4, borderRadius: 2, marginTop: 3, background: '#3b82f6', width: `${(a.read_count / maxAuthorRead) * 100}%`, minWidth: a.read_count > 0 ? 8 : 0 }} />
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{
+                          fontSize: 12, fontWeight: 600, color: 'var(--text-main)',
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }}>
+                          {a.name}
+                        </span>
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>
+                          {authorMetric === 'pages'
+                            ? `${a.pages_read.toLocaleString()} pp`
+                            : `${a.read_count} read`}
+                        </span>
+                      </div>
+
+                      <div style={{
+                        height: 4, borderRadius: 2, marginTop: 3, background: '#3b82f6',
+                        width: `${(value / maxAuthorValue) * 100}%`,
+                        minWidth: value > 0 ? 8 : 0,
+                      }} />
+
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {authorMetric === 'pages'
+                          ? `${a.read_count} of ${a.count} papers read`
+                          : `${a.pages_read.toLocaleString()} pages read`}
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>
-                    {a.read_count}<span style={{ opacity: 0.6 }}>/{a.count}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

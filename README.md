@@ -67,9 +67,9 @@ ai_enrichments/                                  board/backend/  (FastAPI)
   `journalArticle`, `bookSection`, `dataset`, …). The dashboard labels and colours
   are keyed on that vocabulary.
 * **Two independent concepts that used to be conflated:**
-  * *Reading* — `papers.is_read`, `papers.date_read`, `papers.pages_read` and
-    `paper_parts`. A database trigger (`trg_sync_paper_is_read`) keeps
-    `papers.is_read` in sync when a paper has parts: read ⇔ every part is read.
+  * *Reading* — `papers.is_read`, `papers.date_read`, `papers.pages_read`.
+    A section of a book is its own work (e.g. a Zotero `bookSection`), so there
+    is no part-level tracking: a work is read or it is not.
   * *Enrichment* — `papers.status` (`pending` | `processed`) plus the AI metadata
     columns. Only the enrichment pipeline writes it; the API does not expose it.
 * `sync_state(source, last_library_version, last_sync)` drives incremental syncs.
@@ -232,15 +232,15 @@ The database lives on Neon, so **every SQL query costs a network round-trip
 (~200 ms)**. Query *count* is therefore what decides how fast a project page
 opens. Three things follow from that:
 
-* **No N+1.** Paper counts (`n_claims`, `n_annotations`, `n_parts`) are computed
-  in SQL, and related rows are eager-loaded in batches. Loading parts lazily
-  during serialisation alone used to cost one query per paper — 39 papers meant
-  48 queries and ~8 seconds.
+* **No N+1.** Paper counts (`n_claims`, `n_annotations`) are computed in SQL,
+  and related rows are eager-loaded in batches. Loading a paper's related rows
+  lazily during serialisation alone used to cost one query per paper — 39 papers
+  meant 48 queries and ~8 seconds.
 * **Panels load when you open them.** A project page returns the project, its
   contributors and its papers. Tasks, meetings, binnacle and ideas come from
   `GET /api/projects/{id}/sections`, fetched the first time you click one of
-  those buttons. A collection never requests them at all. Inside a paper, claims,
-  annotations and parts are each fetched only when their tab is opened.
+  those buttons. A collection never requests them at all. Inside a paper, claims
+  and annotations are each fetched only when their tab is opened.
 * **The frontend caches per session.** `hooks/useProject.js` keeps opened
   projects in memory, so going back to one renders instantly — but it still
   **revalidates on every selection**, and the cache is read synchronously during
@@ -342,9 +342,16 @@ It answers four questions:
 | KPI cards | this month vs last month (with % delta), this year, library progress, backlog |
 | Reading activity | 26-week heatmap (pages per day) to spot trends at a glance |
 | Monthly trend | 12-month bars, toggle between papers and pages; empty months are kept as zero so gaps are visible |
-| By document type / Most read authors | what kind of material, and who you keep returning to |
+| By document type | what kind of material you are reading |
+| Most read authors | who you keep returning to — toggle between **pages** (default) and papers read |
 | Where the reading happens | the 8 projects with the most papers read |
 | Recently read | the last 10 finished papers, with project and relative date |
+
+"Most read authors" defaults to **pages read by that author** (the sum of
+`pages_read` over the papers you have finished), because one 600-page book is
+more reading than two 20-page articles. The API returns a shortlist from *both*
+rankings in a single payload, so switching the toggle is instant and both lists
+are correct — the top 10 by papers is not necessarily the top 10 by pages.
 
 All reading metrics share one definition of an "event" (a finished paper, or a
 chapter of a paper still in progress — never both), so the panels can't disagree.
@@ -406,8 +413,15 @@ zotero_sync/            Zotero → Postgres
 ai_enrichments/         LLM enrichment
 board/backend/          FastAPI dashboard API
 board/frontend/         React dashboard
+docs/                   design documents (see below)
 Justfile                dev shortcut (backend + frontend)
 ```
+
+### Design documents
+
+| Document | Covers |
+|---|---|
+| [Writing layer design](docs/writing-layer-design.md) | The planned "second brain" layer: claims ↔ arguments, evidence dossiers, the pluralist stance model, the analysis pipeline, schema, screens and phased build plan. **Agreed, not yet implemented.** |
 
 ---
 
@@ -422,19 +436,17 @@ would alter behaviour or is a product decision rather than a bug:
 2. **Enrichment retries forever.** A paper whose AI call keeps failing stays
    `pending` and is retried on every run (burning tokens). A `failed` state with
    a retry counter would fix that.
-3. **Deleting every part of a paper marks it unread**, because the trigger's rule
-   is "read ⇔ at least one part and all parts read".
-4. **`contributors.role` uses its own vocabulary** (`lead`/`coauthor`/`ra`/`advisor`)
+3. **`contributors.role` uses its own vocabulary** (`lead`/`coauthor`/`ra`/`advisor`)
    while `project_contributors.project_role` is free text.
-5. **Deletions in Zotero are not propagated.** The sync is upsert-only, so an
+4. **Deletions in Zotero are not propagated.** The sync is upsert-only, so an
    item you delete in Zotero stays in the database (with its claims, annotations
    and reading history). Detecting it needs a full key-set comparison, and
    removing a paper cascades destructively — it should be an opt-in
    `--prune`/`--report-orphans` step, not the default.
-6. **Collections are re-sent on every sync.** Zotero exposes no `dateModified`
+5. **Collections are re-sent on every sync.** Zotero exposes no `dateModified`
    for collections, so all of them are checked each run (only real changes are
    written). Harmless at 31 collections; it would need pagination-aware
    handling at thousands.
-5. **`board/frontend/src/pages/ProjectsPage.jsx`, `components/projects/ProjectList.jsx`
+6. **`board/frontend/src/pages/ProjectsPage.jsx`, `components/projects/ProjectList.jsx`
    and `ProjectCard.jsx` are not routed** — they are dead code kept for reference.
 
