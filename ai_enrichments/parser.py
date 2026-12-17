@@ -10,10 +10,13 @@ class ParseError(Exception):
     pass
 
 
-def parse_response(raw: str) -> dict:
+def parse_response(raw: str, kind: str = "scholarly") -> dict:
     """
     Parses the AI's JSON response.
     Handles the case where the model wraps JSON in markdown fences.
+
+    The required keys depend on the work's kind: a literary work yields a
+    synopsis and themes, a scholarly one yields claims and concepts.
     """
     text = raw.strip()
 
@@ -33,7 +36,11 @@ def parse_response(raw: str) -> dict:
         raise ParseError(f"AI returned invalid JSON: {exc}\n\nRaw:\n{raw[:500]}")
 
     # Validate top-level keys
-    required = {"paper_meta", "claims", "concepts", "methods", "variables"}
+    if kind == "literature":
+        required = {"paper_meta", "themes"}
+    else:
+        required = {"paper_meta", "claims", "concepts", "methods", "variables"}
+
     missing = required - set(data.keys())
     if missing:
         raise ParseError(f"AI response missing keys: {missing}")
@@ -166,10 +173,24 @@ def clean_variable(raw: dict) -> dict:
     }
 
 
+def clean_theme(raw: dict) -> dict:
+    """A literary theme: a reusable noun phrase, how it appears, and its evidence."""
+    return {
+        "name":         safe_str(raw.get("name")),
+        "definition":   safe_str(raw.get("definition")),
+        "context_note": safe_str(raw.get("context_note")) or safe_str(raw.get("evidence")),
+    }
+
+
 def clean_paper_meta(raw: dict) -> dict:
     return {
         "discipline":           safe_list(raw.get("discipline")),
         "theoretical_framework":safe_str(raw.get("theoretical_framework")),
         "citation_intent":      safe_list(raw.get("citation_intent")),
         "language":             safe_str(raw.get("language")) or "en",
+        # Kept here (not just in the raw response) so the writer can persist it
+        # when the paper had no abstract of its own.
+        "generated_abstract":   safe_str(raw.get("generated_abstract")),
+        # Literary works produce a synopsis instead of an abstract-like summary.
+        "synopsis":             safe_str(raw.get("synopsis")),
     }

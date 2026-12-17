@@ -1,0 +1,702 @@
+:root {
+  --bg-main: #f8fafc;
+  --bg-white: #ffffff;
+  --bg-hover: #f1f5f9;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --accent-blue: #3b82f6;
+  --accent-bg: #eff6ff;
+  --danger: #ef4444;
+  --success: #22c55e;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
+/* --- SIDEBAR LIST (Vertical) --- */
+.project-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 14px;
+  color: var(--text-muted);
+  transition: background 0.2s;
+}
+
+.nav-item:hover {
+  background-color: #f1f5f9;
+}
+
+/* Active state for the clicked project */
+.nav-item.active {
+  background-color: var(--accent-bg);
+  color: var(--accent-blue);
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-color);
+  flex-shrink: 0;
+}
+
+/* Project status colours (used as `status-dot dot-${status}`) */
+.dot-active    { background: #22c55e; }
+.dot-paused    { background: #f59e0b; }
+.dot-completed { background: #3b82f6; }
+.dot-archived  { background: #94a3b8; }
+
+/* --- PROJECT DETAIL (Main pane) --- */
+.detail-container {
+  padding: 40px;
+  max-width: 900px;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.detail-header h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.grid-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.section-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.section-card h3 {
+  margin-top: 0;
+  font-size: 16px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.item-row {
+  list-style: none;
+  padding: 10px 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 14px;
+}
+
+/* Fix root so MainLayout's flex row works */
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+#root {
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+}
+
+/* --- PROJECT DETAIL --- */
+.project-detail {
+  padding: 32px 40px;
+  max-width: 900px;
+}
+
+.project-detail__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.project-detail__header h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.project-detail__description {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-top: 6px;
+}
+
+.project-detail__keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.keyword-tag {
+  background: var(--accent-bg);
+  color: var(--accent-blue);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.project-detail__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.detail-section {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.detail-section--full {
+  grid-column: 1 / -1;  /* spans both columns */
+}
+
+.detail-section h3 {
+  margin-top: 0;
+  font-size: 15px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.empty-state {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Status badges */
+.status-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.status-badge--active   { background: #dcfce7; color: #16a34a; }
+.status-badge--paused   { background: #fef9c3; color: #ca8a04; }
+.status-badge--completed{ background: #dbeafe; color: #2563eb; }
+.status-badge--archived { background: #f1f5f9; color: #64748b; }
+
+/* Tasks */
+.task-list, .meeting-list, .binnacle-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.task-item, .meeting-item, .binnacle-item {
+  font-size: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.task-item__header, .meeting-item__header, .binnacle-item__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.priority-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.priority-dot--high   { background: #ef4444; }
+.priority-dot--medium { background: #f59e0b; }
+.priority-dot--low    { background: #22c55e; }
+
+.task-item__description, .task-item__due,
+.meeting-item__summary, .meeting-item__date,
+.binnacle-item__content {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 2px 0 0 16px;
+}
+
+.binnacle-item__links {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.link-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.link-badge--task    { background: #ede9fe; color: #7c3aed; }
+.link-badge--meeting { background: #fce7f3; color: #db2777; }
+
+/* Force root to fill the viewport; `.app-shell` handles the internal layout */
+#root {
+  height: 100%;
+}
+
+
+/* Project action buttons (insert into index.css) */
+.project-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+  flex-wrap: wrap; /* allow wrapping on small screens */
+}
+
+.action-btn {
+  appearance: none;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-main);
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+/* subtle hover / focus */
+.action-btn:hover,
+.action-btn:focus {
+  background: var(--accent-bg);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  transform: translateY(-1px);
+  outline: none;
+  box-shadow: 0 4px 10px rgba(59,130,246,0.08);
+}
+
+/* small visual variants if you want a solid primary button */
+.action-btn--solid {
+  background: var(--accent-blue);
+  color: white;
+  border-color: var(--accent-blue);
+}
+.action-btn--solid:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+/* optional tiny icon placeholder inside button */
+.action-btn .btn-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+}
+
+/* responsive: stack on very small screens */
+@media (max-width: 480px) {
+  .project-actions {
+    gap: 8px;
+  }
+  .action-btn {
+    padding: 8px 12px;
+    font-size: 14px;
+    min-width: 120px;
+  }
+}
+
+/* --- MEETING LIST --- */
+.section-panel {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 24px;
+  margin-top: 20px;
+}
+
+.section-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.section-panel__header h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.meeting-item__title {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.participants-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.participants-table td {
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+}
+
+.meeting-divider {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 16px 0;
+}
+
+.participant-selector {
+  margin: 8px 0;
+}
+
+.participant-selector__label {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.participant-selector__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.participant-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.delete-btn {
+  background: none;
+  border: none;
+  color: #ef4444;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+  margin-left: auto;
+}
+
+/* Meeting accordion */
+.meeting-count {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.meeting-item {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: box-shadow 0.15s;
+}
+
+.meeting-item--open {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+}
+
+.meeting-item__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  background: var(--bg-white);
+  user-select: none;
+}
+
+.meeting-item__header:hover {
+  background: #f8fafc;
+}
+
+.meeting-item__chevron {
+  color: var(--text-muted);
+  font-size: 13px;
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.meeting-item__title {
+  font-weight: 600;
+  font-size: 14px;
+  flex: 1;
+}
+
+.meeting-item__date-inline {
+  font-size: 13px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.meeting-item__body {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-main);
+}
+
+.meeting-item__summary {
+  font-size: 13px;
+  color: var(--text-main);
+  margin: 10px 0 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+/* Binnacle meta tags */
+.binnacle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.binnacle-meta__tag {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.edit-btn {
+  background: none;
+  border: none;
+  color: var(--accent-blue);
+  font-size: 15px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+/* ============================================================================
+ * APP SHELL
+ * Sidebar + scrollable main pane. Previously these were Tailwind utility
+ * classes ("flex h-screen w-64 flex-1"), but Tailwind is not wired into the
+ * build, so the shell relied on a `#root > *` hack and collapsed on narrow
+ * screens. They are real classes now.
+ * ========================================================================== */
+.app-shell {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 256px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border-color);
+  background: var(--bg-white);
+  overflow-y: auto;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 720px) {
+  .app-sidebar {
+    width: 200px;
+  }
+}
+
+/* ============================================================================
+ * FORM CONTROLS
+ * `.form-input` is used by almost every form in the app but was never defined.
+ * ========================================================================== */
+.form-input {
+  appearance: none;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 11px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-main);
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.form-input::placeholder {
+  color: #94a3b8;
+}
+
+.form-input:focus {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.form-input:disabled {
+  background: var(--bg-main);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+select.form-input {
+  cursor: pointer;
+  padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+textarea.form-input {
+  resize: vertical;
+  min-height: 38px;
+}
+
+/* Small inline "add" action used in section headers */
+.add-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-blue);
+  background: transparent;
+  color: var(--accent-blue);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.add-btn:hover:not(:disabled) {
+  background: var(--accent-bg);
+}
+
+.add-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Primary action inside a form */
+.submit-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent-blue);
+  color: #fff;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.submit-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Active state for the project section buttons */
+.action-btn--active {
+  background: var(--accent-bg);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+  font-weight: 600;
+}
+
+/* Vertical form used by the meetings panel */
+.idea-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-main);
+}
+
+/* ============================================================================
+ * PROJECT CARDS (unused by the current routes, kept consistent with the rest)
+ * ========================================================================== */
+.project-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 18px 20px;
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.project-card:hover {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+.project-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.project-card__header h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-main);
+}
+
+.project-card__date,
+.project-type {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 6px 0 0;
+}
+/* Loading spinner used while a project is being fetched */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

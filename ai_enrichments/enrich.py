@@ -31,7 +31,7 @@ from .extractor import (
     get_paper_annotations,
     extract_pdf_text,
 )
-from .prompts import SYSTEM_PROMPT, build_user_prompt
+from .prompts import SYSTEM_PROMPT, LITERATURE_SYSTEM_PROMPT, build_user_prompt
 from .parser import parse_response, ParseError
 from .writer import write_enrichment
 from .config import MAX_CLAIMS
@@ -49,13 +49,21 @@ def get_provider(name: str):
         sys.exit(1)
 
 
-def enrich_paper(paper: dict, provider, full_text: bool, dry_run: bool) -> bool:
-    paper_id  = str(paper["paper_id"])
-    title     = paper["title"]
-    abstract  = paper.get("abstract")
-    pdf_path  = paper.get("pdf_path")
+def enrich_paper(paper: dict, provider, full_text: bool, dry_run: bool) -> bool | None:
+    """Enrich a single paper.
+
+    Returns ``True`` on success, ``False`` on failure and ``None`` when the
+    paper was skipped because there is nothing to send to the model.
+    """
+    paper_id      = str(paper["paper_id"])
+    title         = paper["title"]
+    abstract      = paper.get("abstract")
+    pdf_path      = paper.get("pdf_path")
+    document_type = paper.get("document_type", "journalArticle")
+    kind          = paper.get("kind", "scholarly")
 
     print(f"\n  Title    : {title[:80]}")
+    print(f"  Type     : {document_type}  |  kind: {kind}")
     print(f"  Paper ID : {paper_id}")
 
     authors     = get_paper_authors(paper_id)
@@ -75,7 +83,7 @@ def enrich_paper(paper: dict, provider, full_text: bool, dry_run: bool) -> bool:
 
     if not annotations and not pdf_text and not abstract:
         print("  [skip] No annotations, no PDF text, no abstract — nothing to enrich.")
-        return False
+        return None
 
     # ── Build prompt ──────────────────────────────────────────────────────────
     user_prompt = build_user_prompt(
@@ -85,6 +93,8 @@ def enrich_paper(paper: dict, provider, full_text: bool, dry_run: bool) -> bool:
         annotations=annotations,
         pdf_text=pdf_text,
         max_claims=MAX_CLAIMS,
+        document_type=document_type,
+        kind=kind,
     )
 
     if dry_run:
@@ -94,31 +104,39 @@ def enrich_paper(paper: dict, provider, full_text: bool, dry_run: bool) -> bool:
     # ── Call AI ───────────────────────────────────────────────────────────────
     print(f"  Sending to {provider.name}...")
     try:
-        raw = provider.complete(SYSTEM_PROMPT, user_prompt)
+        system_prompt = LITERATURE_SYSTEM_PROMPT if kind == "literature" else SYSTEM_PROMPT
+        raw = provider.complete(system_prompt, user_prompt)
     except Exception as exc:
         print(f"  [error] AI call failed: {exc}")
         return False
 
     # ── Parse ─────────────────────────────────────────────────────────────────
     try:
-        parsed = parse_response(raw)
+        parsed = parse_response(raw, kind=kind)
     except ParseError as exc:
         print(f"  [error] Parse failed: {exc}")
         return False
 
-    # ── Write ─────────────────────────────────────────────────────────────────
+    # Surface generated abstract in logs
+    gen_abstract = parsed.get("paper_meta", {}).get("generated_abstract")
+    if gen_abstract:
+        print(f"  Abstract : generated from annotations ({len(gen_abstract)} chars)")
+
     try:
-        counts = write_enrichment(paper_id, parsed)
+        counts = write_enrichment(paper_id, parsed, has_abstract=bool(abstract), kind=kind)
     except Exception as exc:
         print(f"  [error] DB write failed: {exc}")
         return False
 
-    print(
-        f"  ✓ claims={counts['claims']}  "
-        f"concepts={counts['concepts']}  "
-        f"methods={counts['methods']}  "
-        f"variables={counts['variables']}"
-    )
+    if kind == "literature":
+        print(f"  ✓ synopsis + themes={counts['themes']}")
+    else:
+        print(
+            f"  ✓ claims={counts['claims']}  "
+            f"concepts={counts['concepts']}  "
+            f"methods={counts['methods']}  "
+            f"variables={counts['variables']}"
+        )
     return True
 
 
